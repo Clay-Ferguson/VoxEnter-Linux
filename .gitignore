@@ -1,0 +1,28 @@
+# Left from the old uv-based setup; nothing here creates one any more.
+.venv/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.ruff_cache/
+
+# Temp files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Logs
+# voice_typer.log is overwritten on every launch.
+*.log
+
+# Debian package output from build.sh / packaging/build-deb.sh
+dist/

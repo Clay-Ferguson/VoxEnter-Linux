@@ -1,0 +1,10 @@
+# Project metadata. packaging/build-deb.sh takes the version from here.
+#
+# There are deliberately no dependencies to list: everything VoxEnter runs on
+# is an Ubuntu package (the Depends line in packaging/build-deb.sh), and it
+# runs on the system's own python3. No virtualenv, no PyPI.
+[project]
+name = "voxenter"
+version = "0.2.0"
+description = "System-wide voice typing for Ubuntu, transcribed on the GPU"
+requires-python = ">=3.11"

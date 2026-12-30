@@ -14,6 +14,8 @@ from typing import Any
 
 import yaml
 
+from .engine import DEFAULT_MODEL, MODELS
+
 log = logging.getLogger(__name__)
 
 # =============================================================================
@@ -47,6 +49,7 @@ CONFIG_FILE = CONFIG_DIR / "voxenter.yaml"
 DEFAULT_CONFIG: dict[str, Any] = {
     "audio_device": None,  # None means system default
     "portal_restore_token": None,  # Saved token for XDG Remote Desktop Portal session persistence
+    "speech_model": DEFAULT_MODEL,  # A name from engine.MODELS; read once, at startup
     "silence_threshold": DEFAULT_SILENCE_THRESHOLD,
     "auto_adjust_sensitivity": DEFAULT_AUTO_ADJUST_SENSITIVITY,
     "mic_auto_off_timeout": DEFAULT_MIC_AUTO_OFF_TIMEOUT_S,
@@ -71,6 +74,10 @@ def load_config() -> dict[str, Any]:
         for key, value in DEFAULT_CONFIG.items():
             if key not in config:
                 config[key] = value
+        # A list, not the dict itself: a hand-edited value can be unhashable.
+        if config["speech_model"] not in list(MODELS):
+            log.warning(f"Unknown speech model {config['speech_model']!r}, using {DEFAULT_MODEL}")
+            config["speech_model"] = DEFAULT_MODEL
         # Coerce the numeric settings: they are the ones users hand-edit, so a
         # stray string here must not crash the app on startup.
         try:
@@ -103,6 +110,13 @@ def save_config(config: dict[str, Any]) -> None:
         log.info(f"Config saved to {CONFIG_FILE}")
     except Exception as e:
         log.error(f"Failed to save config: {e}")
+
+
+def save_setting(key: str, value: Any) -> None:
+    """Change one setting in the file, leaving the others as they are there."""
+    config = load_config()
+    config[key] = value
+    save_config(config)
 
 
 # =============================================================================

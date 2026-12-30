@@ -13,6 +13,11 @@ signals and D-Bus; `window` is the only module that knows about widgets.
 
 APP_NAME = "VoxEnter"
 
+# The main window's title. The number tells this version apart from the older
+# faster-whisper one, which has the same name. Keep it the same as the version
+# in pyproject.toml.
+WINDOW_TITLE = f"{APP_NAME} 2.0"
+
 # Matches the .desktop filename and its StartupWMClass. Passed to
 # QGuiApplication.setDesktopFileName() so Wayland can tie the window to the
 # desktop entry and show our icon rather than a generic one.

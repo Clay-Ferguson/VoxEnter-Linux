@@ -29,6 +29,7 @@ import urllib.request
 import wave
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -39,20 +40,54 @@ log = logging.getLogger(__name__)
 # Model
 # =============================================================================
 
-MODEL_NAME = "distil-large-v3.5"
-
-# Pinned to one revision, so that the size and checksum below stay true. To
-# change the model, change all four together: Hugging Face shows the size and
-# SHA256 on the file's own page.
-MODEL_URL = (
-    "https://huggingface.co/distil-whisper/distil-large-v3.5-ggml/resolve/"
-    "960ecb5c2ecfba3ebb9ebe485c1032ec266cf436/ggml-model.bin"
-)
-MODEL_SIZE = 1_519_521_155
-MODEL_SHA256 = "ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26"
-
 CACHE_DIR = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "voxenter"
-MODEL_FILE = CACHE_DIR / f"ggml-{MODEL_NAME}.bin"
+
+
+@dataclass(frozen=True)
+class Model:
+    """One speech model, and the exact file it is downloaded as."""
+
+    name: str
+    url: str
+    size: int
+    sha256: str
+
+    @property
+    def file(self) -> Path:
+        return CACHE_DIR / f"ggml-{self.name}.bin"
+
+    @property
+    def is_downloaded(self) -> bool:
+        return self.file.is_file() and self.file.stat().st_size == self.size
+
+    @property
+    def size_text(self) -> str:
+        return f"{self.size / 1e9:.1f} GB" if self.size >= 1e9 else f"{self.size / 1e6:.0f} MB"
+
+
+# The choices in the Settings dialog, by name. Each URL is pinned to one
+# revision, so that the size and checksum stay true: change all three together.
+# Hugging Face shows the size and SHA256 on the file's own page.
+MODELS = {
+    model.name: model
+    for model in (
+        Model(
+            name="distil-large-v3.5",
+            url="https://huggingface.co/distil-whisper/distil-large-v3.5-ggml/resolve/"
+                "960ecb5c2ecfba3ebb9ebe485c1032ec266cf436/ggml-model.bin",
+            size=1_519_521_155,
+            sha256="ec2498919b498c5f6b00041adb45650124b3cd9f26f545fffa8f5d11c28dcf26",
+        ),
+        Model(
+            name="small.en",
+            url="https://huggingface.co/ggerganov/whisper.cpp/resolve/"
+                "5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.en.bin",
+            size=487_614_201,
+            sha256="c6138d6d58ecc8322097e0f987c32f1be8bb0a18532a3f88f734d1bbf9c41e5d",
+        ),
+    )
+}
+DEFAULT_MODEL = "small.en"
 
 DOWNLOAD_CHUNK = 1024 * 1024
 DOWNLOAD_TIMEOUT_S = 30  # Without any data arriving, not for the whole file
@@ -99,6 +134,9 @@ class WhisperEngine:
     """Owns the model file and the whisper-server process."""
 
     def __init__(self) -> None:
+        # Set once, before start(). Changing it later is not supported: a new
+        # choice in Settings takes effect the next time VoxEnter starts.
+        self.model = MODELS[DEFAULT_MODEL]
         # True from a successful start() until stop() or a failed restart.
         self.ready = False
         # The GPU's name, or None while the model is running on the CPU.
@@ -242,7 +280,7 @@ class WhisperEngine:
             # Ends the server if VoxEnter dies without calling stop().
             "setpriv", "--pdeathsig", "TERM", "--",
             SERVER_COMMAND,
-            "--model", str(MODEL_FILE),
+            "--model", str(self.model.file),
             "--host", "127.0.0.1",
             "--port", str(self._port),
             "--request-path", self._path,
@@ -286,7 +324,7 @@ class WhisperEngine:
             self._kill()
         self._wait_until_loaded(process, output)
         self._note_backend(output)
-        log.info(f"Model '{MODEL_NAME}' loaded in {time.monotonic() - started:.2f}s")
+        log.info(f"Model '{self.model.name}' loaded in {time.monotonic() - started:.2f}s")
         if self.gpu_name:
             self._warm_up()
 
@@ -374,7 +412,7 @@ class WhisperEngine:
     # -- model file --------------------------------------------------------
 
     def _ensure_model(self, on_status: Callable[[str], None]) -> None:
-        if MODEL_FILE.is_file() and MODEL_FILE.stat().st_size == MODEL_SIZE:
+        if self.model.is_downloaded:
             return
         try:
             self._download_model(on_status)
@@ -387,14 +425,15 @@ class WhisperEngine:
 
     def _download_model(self, on_status: Callable[[str], None]) -> None:
         """Fetch the model into a .part file, continuing one that is there."""
+        model = self.model
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        part = MODEL_FILE.with_suffix(".part")
+        part = model.file.with_suffix(".part")
         have = part.stat().st_size if part.is_file() else 0
-        if have > MODEL_SIZE:
+        if have > model.size:
             part.unlink()
             have = 0
 
-        missing = MODEL_SIZE - have
+        missing = model.size - have
         free = shutil.disk_usage(CACHE_DIR).free
         if free < missing:
             raise EngineError(
@@ -403,8 +442,8 @@ class WhisperEngine:
             )
 
         if missing:
-            log.info(f"Downloading {MODEL_URL} (from byte {have} of {MODEL_SIZE})")
-            request = urllib.request.Request(MODEL_URL, headers={"Range": f"bytes={have}-"})
+            log.info(f"Downloading {model.url} (from byte {have} of {model.size})")
+            request = urllib.request.Request(model.url, headers={"Range": f"bytes={have}-"})
             with urllib.request.urlopen(request, timeout=DOWNLOAD_TIMEOUT_S) as response:
                 if response.status != 206:  # the whole file, not the rest of it
                     have = 0
@@ -414,24 +453,24 @@ class WhisperEngine:
                         self._check_open()
                         f.write(chunk)
                         have += len(chunk)
-                        percent = have * 100 // MODEL_SIZE
+                        percent = have * 100 // model.size
                         if percent != shown:
                             shown = percent
                             on_status(f"downloading model {percent}%")
-            if have < MODEL_SIZE:
+            if have < model.size:
                 raise OSError("The connection was closed early.")
 
         on_status("checking model")
         with open(part, "rb") as f:
             digest = hashlib.file_digest(f, "sha256").hexdigest()
-        if digest != MODEL_SHA256:
+        if digest != model.sha256:
             part.unlink()
             raise EngineError(
                 "The downloaded speech model is damaged, so it was deleted.\n\n"
                 "Check the Enable Mic box to download it again."
             )
-        part.replace(MODEL_FILE)
-        log.info(f"Model saved to {MODEL_FILE}")
+        part.replace(model.file)
+        log.info(f"Model saved to {model.file}")
 
 
 class _ServerOutput:

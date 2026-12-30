@@ -13,8 +13,9 @@ from pathlib import Path
 from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import QApplication
 
-from . import APP_ID, APP_NAME
-from .engine import MODEL_NAME, engine
+from . import APP_ID, APP_NAME, WINDOW_TITLE
+from .config import load_config
+from .engine import MODELS, engine
 
 # =============================================================================
 # Logging Setup
@@ -82,7 +83,10 @@ def check_dependencies() -> list[str]:
 
 def main() -> int:
     print(f"{APP_NAME} Voice Typer - Starting...")
-    print(f"Whisper model: {MODEL_NAME} (whisper.cpp, Vulkan)")
+    # The only place the model is chosen, so a change in Settings waits for the
+    # next launch.
+    engine.model = MODELS[load_config()["speech_model"]]
+    print(f"Whisper model: {engine.model.name} (whisper.cpp, Vulkan)")
 
     errors = check_dependencies()
     if errors:
@@ -100,7 +104,9 @@ def main() -> int:
 
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
-    app.setApplicationDisplayName(APP_NAME)
+    # The same as the window's title, or Qt adds it to the end of that title in
+    # the task switcher.
+    app.setApplicationDisplayName(WINDOW_TITLE)
     # Ties the window to com.voxenter.voicetyper.desktop so the dock and alt-tab
     # show our icon. Without it the Wayland app_id comes from argv[0]
     # ("python3") and matches nothing.

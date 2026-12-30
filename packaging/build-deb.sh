@@ -241,7 +241,7 @@ Description: system-wide voice typing, transcribed locally on the GPU
  focus, through the XDG Remote Desktop portal. It runs as a small window with
  a single check box: while it is checked, what you say is typed.
  .
- The speech model (1.5GB) is downloaded on first launch and kept under
+ The speech model (488MB) is downloaded on first launch and kept under
  ~/.cache/voxenter; after that nothing leaves the machine.
 EOF
 

@@ -26,3 +26,7 @@ Thumbs.db
 
 # Debian package output from build.sh / packaging/build-deb.sh
 dist/
+
+# Backup copies of the speech models, about 2GB: GitHub rejects files over 100MB.
+# See "If a model can't be downloaded" in README.md.
+models-backup/

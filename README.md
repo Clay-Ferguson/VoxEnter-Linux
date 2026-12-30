@@ -7,6 +7,21 @@
 
 A lightweight Ubuntu desktop application that provides system-wide voice-to-text input. Speak naturally and your words appear wherever your cursor is focused - in any application! This app runs as a tiny window that you keep open while you work. The window has an Enable Mic checkbox. Whenever you click this checkbox, anything you speak gets immediately typed into whatever app has the keyboard focus.
 
+## Two Versions of VoxEnter
+
+**This project is VoxEnter 2.0, the Linux-only version.** It transcribes on the GPU through Vulkan, so it is specific to both the operating system (Ubuntu 26.04 or later) and the hardware (a GPU with a Vulkan driver).
+
+There is also a plain **VoxEnter**, which you should find on [the same GitHub account](https://github.com/Clay-Ferguson) as this one. It is nearly identical to use, but does its transcription with the Python `faster-whisper` library, entirely on the CPU. That makes it more cross-platform, and it is fast too, but its transcription is slightly less accurate.
+
+| | VoxEnter 2.0 (this project) | VoxEnter |
+|---|---|---|
+| Runs on | Ubuntu 26.04 or later | more cross-platform |
+| Speech engine | whisper.cpp | `faster-whisper` (Python) |
+| Transcribes on | GPU, through Vulkan | CPU |
+| Accuracy | better | slightly lower |
+
+If you aren't on Ubuntu, or don't have a suitable GPU, use the plain VoxEnter.
+
 ## How It Works
 
 1. **Select Microphone** - click the gear to open Settings and pick your mic
@@ -27,11 +42,57 @@ The window and its dialogs draw their own navy title bar and a thin gray border,
 
 ## Speech Recognition
 
-Transcription runs entirely on your machine, on the GPU, with **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** and the `distil-large-v3.5` Whisper model (English). whisper.cpp and its Vulkan support are ordinary Ubuntu packages, so there is nothing to compile, and any GPU with a Vulkan driver works: Intel, AMD or NVIDIA. VoxEnter runs whisper.cpp's server as a private helper process that keeps the model loaded, so each utterance costs only the transcription itself.
+Transcription runs entirely on your machine, on the GPU, with **[whisper.cpp](https://github.com/ggml-org/whisper.cpp)** and the `small.en` Whisper model (English), or the larger and more accurate `distil-large-v3.5` if you [choose it in Settings](#choosing-a-model). whisper.cpp and its Vulkan support are ordinary Ubuntu packages, so there is nothing to compile, and any GPU with a Vulkan driver works: Intel, AMD or NVIDIA. VoxEnter runs whisper.cpp's server as a private helper process that keeps the model loaded, so each utterance costs only the transcription itself.
 
-**The first launch downloads the model** (1.5GB) from Hugging Face to `~/.cache/voxenter`. The window's title shows the progress, and the mic comes on when it is done. An interrupted download carries on where it left off. After that the app makes no network requests at all.
+**The first launch downloads the model** (488MB for the default one) from Hugging Face to `~/.cache/voxenter`. The window's title shows the progress, and the mic comes on when it is done. An interrupted download carries on where it left off. After that the app makes no network requests at all.
 
-**Without a usable GPU** the model runs on the CPU, which works but can take many seconds per phrase. VoxEnter tells you when it starts, with the likely fix, and its title reads *VoxEnter (slow: no GPU)*. To see what your GPU manages, run `./check-gpu.sh`.
+**Without a usable GPU** the model runs on the CPU, which works but can take many seconds per phrase. VoxEnter tells you when it starts, with the likely fix, and its title reads *VoxEnter 2.0 (slow: no GPU)*. To see what your GPU manages, run `./check-gpu.sh`.
+
+### How the speech engine starts and stops
+
+VoxEnter starts and stops the engine itself. Ubuntu only provides the program, `whisper-server`; it is not a system service, and nothing runs in the background while VoxEnter is closed. So there is nothing to start by hand after a reboot. Just open VoxEnter:
+
+1. The window appears and turns orange, and VoxEnter starts its own `whisper-server`.
+2. The server loads the model from disk onto the GPU, and VoxEnter runs a second of silence through it so that your first phrase isn't slow. This takes a few seconds.
+3. Meanwhile VoxEnter measures the room's background noise, if auto-adjust is on.
+4. When everything is ready, the mic comes on.
+
+The model stays loaded while VoxEnter is open, even with the mic off, and the larger one uses about 1.5GB of memory. Closing VoxEnter stops the server and frees it. If the server crashes, VoxEnter restarts it and tries your phrase again; if VoxEnter itself crashes, the server stops too.
+
+Only programs on your own computer can reach the server, and it uses a new random address each time it starts.
+
+### Choosing a model
+
+The default, `small.en`, is the smaller of the two models (488MB). If it makes too many mistakes, you can switch to `distil-large-v3.5` (1.5GB), which is more accurate but slower:
+
+| Model | 11 seconds of speech on an Intel Arc 140V | The same on a 4-core CPU |
+|-------|------|------|
+| `small.en` (the default) | 0.6 s | 6.5 s |
+| `distil-large-v3.5` | 1.6 s | about 38 s |
+
+To change it, click the gear, pick the other model under **Speech model**, and restart VoxEnter. A model you haven't used before is downloaded at that launch. Each model keeps its own file in `~/.cache/voxenter`, so nothing is downloaded twice; delete the one you don't use to free the space.
+
+To time a model on your GPU, run `./check-gpu.sh` for the default one or `./check-gpu.sh distil-large-v3.5` for the larger one. It downloads the model first if you don't have it yet.
+
+To offer another English or multilingual Whisper model, add it to the `MODELS` table near the top of [voice_typer/engine.py](voice_typer/engine.py). Any model in whisper.cpp's `ggml` format works. Its page on [Hugging Face](https://huggingface.co/ggerganov/whisper.cpp) shows the size and SHA256, which the download is checked against.
+
+### If a model can't be downloaded
+
+The models come from Hugging Face, and the online copies could disappear some day. In case that happens, the `models-backup` folder in this project holds a copy of both files:
+
+- `ggml-distil-large-v3.5.bin` (1.5GB)
+- `ggml-small.en.bin` (488MB)
+
+If VoxEnter ever has trouble downloading a model, copy its file into `~/.cache/voxenter`, keeping the name as it is:
+
+```bash
+mkdir -p ~/.cache/voxenter
+cp models-backup/*.bin ~/.cache/voxenter/
+```
+
+VoxEnter looks there before downloading anything, so at the next launch it uses the copied file and doesn't need the network. The folder is only a backup: the app never reads it, and it is not part of the `.deb`.
+
+The folder is not in the git repository either, because GitHub rejects files this large. A fresh clone won't have it, so the files have to come from someone who kept a copy.
 
 ## Running from the checkout
 
@@ -78,7 +139,7 @@ The checkout is used in place, so an edit there is live here on the next run.
 
 ```bash
 packaging/build-deb.sh
-sudo apt install --reinstall ./dist/voxenter_0.2.0_all.deb
+sudo apt install --reinstall ./dist/voxenter_2.0_all.deb
 ```
 
 `--reinstall` matters when installing over an earlier build: a rebuild keeps the version from `pyproject.toml`, and apt skips a `.deb` whose version is already installed without looking at its contents.

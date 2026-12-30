@@ -5,6 +5,7 @@
 # runs on the system's own python3. No virtualenv, no PyPI.
 [project]
 name = "voxenter"
-version = "0.2.0"
+# The window's title shows this too: WINDOW_TITLE in voice_typer/__init__.py.
+version = "2.0"
 description = "System-wide voice typing for Ubuntu, transcribed on the GPU"
 requires-python = ">=3.11"

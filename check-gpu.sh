@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Check that the speech engine runs on this machine's GPU, and time it.
 #
-#   ./check-gpu.sh
+#   ./check-gpu.sh                       # the default model
+#   ./check-gpu.sh distil-large-v3.5     # another one from the table in engine.py
 #
 # Runs VoxEnter's own engine code (voice_typer/engine.py) without the window or
 # the microphone, on a short public-domain recording. Downloads the speech model
-# (1.5GB) first if VoxEnter hasn't yet. The result is also saved in
+# first if VoxEnter hasn't yet (the default one is 488MB). The result is also saved in
 # check-gpu.log, engine output included.
 set -euo pipefail
 
@@ -26,7 +27,7 @@ trap 'rm -rf "$TMP"' EXIT
 curl -sSfL -o "$TMP/sample.wav" "$SAMPLE_URL"
 
 cd "$HERE"
-/usr/bin/python3 -s -B - "$TMP/sample.wav" "$HERE/check-gpu.log" <<'PY'
+/usr/bin/python3 -s -B - "$TMP/sample.wav" "$HERE/check-gpu.log" "${1:-}" <<'PY'
 import logging
 import sys
 import time
@@ -34,10 +35,14 @@ import wave
 
 import numpy as np
 
-from voice_typer.engine import SAMPLE_RATE, EngineError, engine
+from voice_typer.engine import DEFAULT_MODEL, MODELS, SAMPLE_RATE, EngineError, engine
 
 RUNS = 3
-sample_file, log_file = sys.argv[1:]
+sample_file, log_file, model_name = sys.argv[1:]
+model_name = model_name or DEFAULT_MODEL
+if model_name not in MODELS:
+    sys.exit(f"Unknown model '{model_name}'. Choose one of: {', '.join(MODELS)}")
+engine.model = MODELS[model_name]
 logging.basicConfig(filename=log_file, filemode="w", level=logging.DEBUG,
                     format="%(asctime)s [%(levelname)s] %(message)s")
 
@@ -51,6 +56,7 @@ with wave.open(sample_file) as f:
     speech = np.frombuffer(f.readframes(f.getnframes()), np.int16)
 
 try:
+    say(f"Model: {model_name}")
     started = time.monotonic()
     engine.start(lambda text: print(f"\r{text}...   ", end="", flush=True))
     print()

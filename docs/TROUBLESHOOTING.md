@@ -28,7 +28,7 @@ However, it's perfectly fine and probably preferable to keep the threshold set s
 │           ▼                                     │
 │  ┌─────────────────────────────────────────┐    │
 │  │  whisper-server (helper process)        │    │
-│  │  distil-large-v3.5 on the GPU (Vulkan)  │    │
+│  │  speech model on the GPU (Vulkan)       │    │
 │  └────────┬────────────────────────────────┘    │
 │           │  Qt signal back to the UI thread    │
 │           ▼                                     │
@@ -76,9 +76,9 @@ Other programs using the GPU slow it down, a local LLM in particular: they also 
 
 ## The speech model
 
-The model is downloaded on the first launch to `~/.cache/voxenter`, and its checksum is verified. If the download fails, check the Enable Mic box to carry on from where it stopped. To force a fresh copy, delete `~/.cache/voxenter/ggml-distil-large-v3.5.bin`. Once it is there, VoxEnter makes no network requests.
+The model chosen in Settings is downloaded on the first launch that uses it to `~/.cache/voxenter`, and its checksum is verified. If the download fails, check the Enable Mic box to carry on from where it stopped. To force a fresh copy, delete its file there, such as `ggml-small.en.bin`. Once it is there, VoxEnter makes no network requests.
 
-The version of VoxEnter before 0.2 kept its model in `~/.cache/huggingface/hub/models--Systran--faster-whisper-base.en`, which this one does not use.
+Versions of VoxEnter before 2.0 kept their model in `~/.cache/huggingface/hub/models--Systran--faster-whisper-base.en`, which 2.0 does not use.
 
 ## Keyboard typing not working (Wayland)
 

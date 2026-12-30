@@ -25,6 +25,8 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
                              QVBoxLayout, QWidget)
 from windowchrome import apply_frame
 
+from .engine import MODELS
+
 log = logging.getLogger(__name__)
 
 # =============================================================================
@@ -34,6 +36,12 @@ log = logging.getLogger(__name__)
 # Width budget for the wrapped help paragraphs, and therefore the width of the
 # dialog. See _help_label for why this is fixed rather than maximum.
 HELP_TEXT_WIDTH = 340
+
+MODEL_HELP = (
+    "small.en is the default. distil-large-v3.5 makes fewer mistakes, but is "
+    "slower, above all without a GPU. A change takes effect the next time "
+    "VoxEnter starts."
+)
 
 THRESHOLD_HELP = (
     "Typical range is 0.001–0.02: lower values make the mic more sensitive; "
@@ -96,6 +104,7 @@ class SettingsDialog(QDialog):
 
     # object rather than str: "System Default" is None, not a device name.
     audio_device_changed = pyqtSignal(object)
+    model_changed = pyqtSignal(str)
     silence_threshold_changed = pyqtSignal(float)
     auto_adjust_changed = pyqtSignal(bool)
     auto_off_timeout_changed = pyqtSignal(int)
@@ -108,6 +117,7 @@ class SettingsDialog(QDialog):
         parent: QWidget | None,
         input_devices: list[dict[str, Any]],
         current_device: str | None,
+        current_model: str,
         silence_threshold: float,
         auto_adjust: bool,
         auto_off_timeout: int,
@@ -142,6 +152,16 @@ class SettingsDialog(QDialog):
         # user-initiated device change.
         self.mic_dropdown.currentIndexChanged.connect(self._on_device_index_changed)
         layout.addLayout(self._labeled_row("Input device", self.mic_dropdown))
+
+        # Speech model dropdown. The name is each item's data, since the text
+        # has the download size after it.
+        self.model_dropdown = QComboBox()
+        for model in MODELS.values():
+            self.model_dropdown.addItem(f"{model.name} ({model.size_text})", model.name)
+        self.model_dropdown.setCurrentIndex(self.model_dropdown.findData(current_model))
+        self.model_dropdown.currentIndexChanged.connect(self._on_model_index_changed)
+        layout.addLayout(self._labeled_row("Speech model", self.model_dropdown))
+        layout.addWidget(self._help_label(MODEL_HELP))
 
         # Auto-adjust: when checked, the manual threshold controls below are
         # replaced by a paragraph saying what happens instead.
@@ -282,6 +302,9 @@ class SettingsDialog(QDialog):
     def _on_device_index_changed(self, index: int) -> None:
         name = None if index <= 0 else self.input_devices[index - 1]["name"]
         self.audio_device_changed.emit(name)
+
+    def _on_model_index_changed(self, index: int) -> None:
+        self.model_changed.emit(self.model_dropdown.itemData(index))
 
     def _format_threshold(self, value: float) -> str:
         formatted = f"{float(value):.4f}".rstrip("0").rstrip(".")

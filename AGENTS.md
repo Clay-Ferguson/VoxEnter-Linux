@@ -14,7 +14,7 @@ voice_typer/ (PyQt6)
 sounddevice (48kHz) → RMS silence detection → resample to 16kHz → normalize
     │
     ▼
-whisper-server, a private helper process (distil-large-v3.5, Vulkan, on 127.0.0.1)
+whisper-server, a private helper process (small.en or distil-large-v3.5, Vulkan, on 127.0.0.1)
     │
     ▼
 XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
@@ -34,7 +34,7 @@ XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
 - **Section markers**: `# ====` blocks organize each module
 - **Paths**: Always use `Path` from pathlib
 - **Logging**: Writes to `voice_typer.log` beside the package (overwritten each run); when that directory isn't writable, as in the installed `/usr/lib/voxenter`, to `~/.local/state/voxenter/voice_typer.log`
-- **Config file**: `~/.config/voxenter.yaml` stores user preferences (microphone, silence threshold, auto-adjust sensitivity, auto-off timeout, window width) and the portal restore token
+- **Config file**: `~/.config/voxenter.yaml` stores user preferences (microphone, speech model, silence threshold, auto-adjust sensitivity, auto-off timeout, window width) and the portal restore token
 - **Device selection**: dropdown in the Settings dialog lets user pick microphone; saved to config file
 - **UI shape**: the main window is one row -- the "Enable Mic" checkbox, a recalibrate icon (shown only while auto-adjust is on) and a gear -- and never resizes itself. The user can drag its width (default 400, saved as `window_width` in the config file on close); its height is fixed to the row. Settings open in a separate modeless dialog (`settings_dialog.py`). There is no in-window close button; the title bar's is the same size and a few pixels away
 - **Window chrome**: every window draws `windowchrome`'s title bar and 2px border instead of the system's, and the mic checkbox's enlarged indicator comes from the same library -- a library of ours in its own repository. See the entries under "Deliberate non-obvious choices" below
@@ -44,9 +44,9 @@ XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
 
 ## Deliberate non-obvious choices - do not "fix" these
 
-- **The config file also holds `portal_restore_token`.** Renaming `voxenter.yaml` would orphan it and force users through the Remote Desktop permission dialog again.
+- **The config file also holds `portal_restore_token`.** Renaming `voxenter.yaml` would orphan it and force users through the Remote Desktop permission dialog again. `keyboard.py` writes the token while the window holds a copy of the config from launch, so the window saves one setting at a time (`_save_setting()`), never its whole copy, which would put the old token back.
 - **The engine is a separate process, not a library in ours.** A GPU driver fault aborts the process it happens in. `engine.py` restarts `whisper-server` once and repeats the request, without the user having to do anything.
-- **`setpriv --pdeathsig` and the thread that starts the server.** The server must not outlive a crashed VoxEnter with 1.5GB on the GPU. Linux ties that signal to the *thread* that started the process, so the thread that calls `Popen` is the one that stays to read its output. Starting it from a short-lived thread would kill the server when that thread ends.
+- **`setpriv --pdeathsig` and the thread that starts the server.** The server must not outlive a crashed VoxEnter with up to 1.5GB on the GPU. Linux ties that signal to the *thread* that started the process, so the thread that calls `Popen` is the one that stays to read its output. Starting it from a short-lived thread would kill the server when that thread ends.
 - **The server's `--request-path` is random.** whisper-server sends `Access-Control-Allow-Origin: *`, so any web page open on this machine could otherwise use it.
 - **GPU or CPU is read from the server's stderr** (`_ServerOutput`), the only place it says so. whisper.cpp falls back to the CPU without an error, and the CPU is many times slower, so the window warns in a message box at startup and in its title for as long as it lasts. If a whisper.cpp update rewords those lines, the app reports the CPU while running on the GPU: fix the patterns at the top of `engine.py`.
 - **The mic stays off until the engine is ready**, first-run download included. Speech recorded earlier would be typed long after it was said, wherever the cursor is by then.
@@ -54,7 +54,8 @@ XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
 - **`no_timestamps` depends on the length of the audio** (`_request`). Past 30 seconds, whisper without timestamps cuts mid-sentence and loses words. Under 30, timestamps make it look again at the trailing silence and imagine words there.
 - **Requests go through a one-thread executor.** The server queues overlapping requests on a mutex, which does not keep them in the order they were spoken.
 - **Requests use `http.client`, not `urllib`**, which would send them through a configured `http_proxy`.
-- **The model is pinned by revision, size and SHA256** in `engine.py`. Changing the model means changing all of them together.
+- **Each model is pinned by revision, size and SHA256** in the `MODELS` table in `engine.py`. Changing a model means changing all of them together.
+- **Choosing another model in Settings needs a restart.** `__main__.py` sets `engine.model` once, at launch; `window.py` only saves the new choice (`speech_model`) and says so in a message box. Swapping the model in a running engine would mean handling downloads, phrases in flight and a new model that fails to load, which is not worth it for something hardly ever done.
 - **No VAD option.** Silence detection already happened in `audio.py`; a second pass would second-guess the tuned state machine.
 - **Audio goes to the server as an in-memory WAV**, mono int16 at 16kHz. Nothing spoken is written to disk, and neither the audio nor the text is logged.
 - **`_send_key` blocks on `bus.call()` instead of using fire-and-forget `bus.send()`.** The round-trip is load-bearing back-pressure: without it, key events outrun the compositor and arrive scrambled and truncated.
@@ -89,7 +90,7 @@ MIN_AUDIO_DURATION_S = 0.5         # Skip very short clips
 
 ## Common Modifications
 
-**Change Whisper model**: Update `MODEL_NAME`, `MODEL_URL`, `MODEL_SIZE` and `MODEL_SHA256` in `voice_typer/engine.py` (any model in whisper.cpp's ggml format, e.g. from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp)). The new model downloads on the next launch; the old file stays in `~/.cache/voxenter` until deleted.
+**Add or replace a Whisper model**: Edit the `MODELS` table (and `DEFAULT_MODEL`, if need be) in `voice_typer/engine.py`, and `MODEL_HELP` in `settings_dialog.py`, which describes the choices (any model in whisper.cpp's ggml format, e.g. from [ggerganov/whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp)). A newly chosen model downloads on the next launch; the old file stays in `~/.cache/voxenter` until deleted.
 
 **Tune for quiet mics**: Lower the silence threshold in the Settings dialog, check RMS in `voice_typer.log`
 

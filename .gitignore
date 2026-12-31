@@ -28,5 +28,5 @@ Thumbs.db
 dist/
 
 # Backup copies of the speech models, about 2GB: GitHub rejects files over 100MB.
-# See "If a model can't be downloaded" in README.md.
+# See "If a model can't be downloaded" in docs/DEVELOPER_GUIDE.md.
 models-backup/

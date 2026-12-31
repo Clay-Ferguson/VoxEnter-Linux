@@ -58,7 +58,7 @@ The list is kept in two places, `run.sh` and the `Depends` line in `packaging/bu
 
 ### 2. The `windowchrome` checkout
 
-The title bar and window border, and the mic check box's enlarged indicator, come from **[windowchrome](https://github.com/Clay-Ferguson/windowchrome)**, a small reusable PyQt6 library kept in its own repository so several apps can share the same look. It is not an Ubuntu package: `run.sh` and the package build both take it from `../windowchrome`, so its checkout belongs beside this one:
+The title bar and window border, the check boxes' larger, lighter indicator, and the look of the text fields and buttons come from **[windowchrome](https://github.com/Clay-Ferguson/windowchrome)**, a small reusable PyQt6 library kept in its own repository so several apps can share the same look. It is not an Ubuntu package: `run.sh` and the package build both take it from `../windowchrome`, so its checkout belongs beside this one:
 
 ```bash
 cd ..                      # the directory holding this checkout

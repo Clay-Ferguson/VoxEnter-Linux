@@ -19,6 +19,9 @@
 #   /usr/bin/voxenter                                 launcher
 #   /usr/lib/voxenter/voice_typer/                    the app
 #   /usr/lib/voxenter/windowchrome/                   copy of ../windowchrome
+#   /usr/lib/voxenter/docs/                           USER_GUIDE.md, which the app shows
+#                                                     (help.DOCS_DIR), and the guides
+#                                                     it links to
 #   /usr/lib/voxenter/voxenter-logo.png               window and menu icon
 #   /usr/share/applications/com.voxenter.voicetyper.desktop   menu entry
 #
@@ -96,6 +99,7 @@ copy_tree() {
 
 copy_tree "$ROOT/voice_typer" "$LIB/voice_typer"
 copy_tree "$WINDOWCHROME" "$LIB/windowchrome"
+copy_tree "$ROOT/docs" "$LIB/docs"
 
 # __main__ loads the window icon from beside the package, so it ships there,
 # and the desktop entry points at the same file.
@@ -124,11 +128,14 @@ chmod 644 "$STAGE/usr/share/applications/$APP_ID.desktop"
 # interpreter and flags (-I) plus -B so nothing is written into the stage:
 #
 #   - every import inside the staged packages names a file that was staged;
+#   - the User Guide is there, and every relative link in docs/ names a file
+#     that was staged;
 #   - every app module imports, as far as this machine has the packages for it.
 /usr/bin/python3 -I -B - "$LIB" <<'PY' || die "the staged files failed the smoke test (above); nothing was packaged."
 import ast
 import importlib
 import pathlib
+import re
 import sys
 
 lib = pathlib.Path(sys.argv[1])
@@ -160,6 +167,15 @@ for package in ("voice_typer", "windowchrome"):
                     if top in ("voice_typer", "windowchrome") and not is_module(lib.joinpath(*name.split("."))):
                         problems.append(f"{where}: import {name}")
 
+for doc in sorted((lib / "docs").rglob("*.md")):
+    for target in re.findall(r"\]\(([^)\s]+)", doc.read_text(encoding="utf-8")):
+        if re.match(r"[a-z]+:|#", target):
+            continue
+        if not (doc.parent / target.split("#")[0]).exists():
+            problems.append(f"{doc.relative_to(lib)}: link to {target}")
+if not (lib / "docs" / "USER_GUIDE.md").is_file():
+    problems.append("docs/USER_GUIDE.md is missing (help.DOCS_DIR opens it)")
+
 # __main__ is left out of the imports: importing it starts logging to a file.
 modules = sorted(p.stem for p in (lib / "voice_typer").glob("*.py") if p.stem not in ("__init__", "__main__"))
 skipped = []
@@ -177,7 +193,7 @@ for name in modules:
 if problems:
     print("\n".join(problems), file=sys.stderr)
     sys.exit(1)
-print(f"Smoke test passed: imports resolve, {len(modules) - len(skipped)} of {len(modules)} modules import.")
+print(f"Smoke test passed: imports resolve, doc links resolve, {len(modules) - len(skipped)} of {len(modules)} modules import.")
 if skipped:
     print("Not tried: " + ", ".join(skipped))
 PY

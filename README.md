@@ -79,7 +79,7 @@ If you aren't on Ubuntu, or don't have a suitable GPU, use the plain VoxEnter.
 
 ## Documentation
 
-- **[User Guide](docs/USER_GUIDE.md)** - how to use VoxEnter
+- **[User Guide](docs/USER_GUIDE.md)** - how to use VoxEnter. The app shows it too: click the gear, then **Help**
 - **[Troubleshooting & Tips](docs/TROUBLESHOOTING.md)** - what to do when something isn't working
 - **[Developer Guide](docs/DEVELOPER_GUIDE.md)** - running from source, packaging, and how everything works inside
 

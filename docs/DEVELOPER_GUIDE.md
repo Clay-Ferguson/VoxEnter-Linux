@@ -223,7 +223,7 @@ The mic stays off until the engine is ready, first-run download included. Speech
 | Constant | Value | Meaning |
 |----------|-------|---------|
 | `DEFAULT_SILENCE_THRESHOLD` (`config.py`) | 0.005 | below this, a block is silence |
-| `VOICE_THRESHOLDS` (`config.py`) | low 10, medium 5, high 1 | times the silence threshold, how loud a block must be to start a phrase |
+| `VOICE_THRESHOLDS` (`config.py`) | low 10, medium 5, high 1 | times the silence threshold, how loud a block must be to count towards confirming speech |
 | `SILENCE_DURATION_S` | 1.0 | unbroken silence that ends a phrase |
 | `MIN_AUDIO_DURATION_S` | 0.5 | shorter recordings are dropped |
 | `MIN_VOICED_DURATION_S` | 0.2 | recordings with less sound than this are dropped |
@@ -234,7 +234,9 @@ The mic stays off until the engine is ready, first-run download included. Speech
 
 ### Voice threshold
 
-The Voice Threshold setting keeps small noises, such as a tap on the desk, from starting a phrase. Until speech is confirmed, a block has to reach the silence threshold times the setting's multiplier to count as sound. 5 is 14dB and 10 is 20dB. Once speech is confirmed, the plain silence threshold applies again until the phrase ends. Otherwise the quiet parts of a sentence would count as silence and cut it in two.
+The Voice Threshold setting keeps small noises, such as a tap on the desk, from counting as speech. A phrase is confirmed as speech only once `SPEECH_CONFIRM_CHUNKS` of its blocks reach the silence threshold times the setting's multiplier. 5 is 14dB and 10 is 20dB.
+
+Sound between the two thresholds doesn't confirm a phrase or turn the window green, but it isn't silence either: it is recorded, and it restarts the silence timer. So a sentence that starts quietly is kept from its first word once a louder part confirms it. If no part is loud enough, the whole phrase is dropped at the end.
 
 The names describe how sensitive the mic is, so Low has the largest multiplier. High is 1: no margin at all.
 

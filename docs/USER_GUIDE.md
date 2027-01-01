@@ -140,7 +140,7 @@ How easily a sound above the background noise turns the window green:
 - **Medium** ignores faint sounds, such as a gentle tap on the desk.
 - **Low** needs a normal speaking voice.
 
-This only affects the start of a phrase. Once VoxEnter hears you speaking, it picks up your quieter words too.
+Only part of a phrase has to be that loud. VoxEnter then types all of it, including the quieter words before and after. A phrase that is quiet all the way through is ignored.
 
 ### Auto-off timeout
 

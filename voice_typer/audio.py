@@ -2,8 +2,8 @@
 
 The RMS state machine in `_audio_callback` is tuned against real microphones
 and is carried over from Lingo, the app VoxEnter was derived from, with one
-addition: the voice margin, which makes speech harder to start but not to
-continue. Drift here shows up as missed utterances or spurious ones, so resist
+addition: the voice margin, which decides whether a phrase counts as speech,
+but never what is silence or which audio is kept. Drift here shows up as missed utterances or spurious ones, so resist
 "tidying" it.
 
 Results reach the UI through Qt signals: with an auto connection to a
@@ -120,8 +120,8 @@ class AudioRecorder(QObject):
         self.lock = threading.RLock()
         self.current_phase = "idle"
         self.silence_threshold = float(silence_threshold)
-        # Multiplies the threshold until speech is confirmed (see
-        # VOICE_THRESHOLDS in config.py).
+        # How many times the threshold a phrase has to reach to count as speech
+        # (see VOICE_THRESHOLDS in config.py).
         self.voice_margin = float(voice_margin)
 
     # -- lifecycle ---------------------------------------------------------
@@ -245,11 +245,7 @@ class AudioRecorder(QObject):
 
             now = time.time()
             threshold = self.silence_threshold
-            # The margin applies only until speech is confirmed. Kept on after
-            # that, the quiet parts of a sentence would count as silence and
-            # cut it in two.
-            if not self.speech_detected:
-                threshold *= self.voice_margin
+            voice_threshold = threshold * self.voice_margin
 
             if rms < threshold:
                 if self.current_phase == "speech-detected" and not self.speech_detected:
@@ -291,14 +287,19 @@ class AudioRecorder(QObject):
             else:
                 # Above threshold - might be speech, but require sustained signal
                 self.silence_start_time = None
-                if self.current_phase in ("idle", "speech-detected"):
-                    self._transition_to_phase("speech-detected")
-                self.speech_confirm_count += 1
                 self.voiced_frames += frames
+                # Sound between the two thresholds is not silence: it may be
+                # the quiet start of a sentence, so it stays in the buffer. It
+                # just doesn't count towards confirming speech. Treating it as
+                # silence threw away the first words of a phrase.
+                if self.speech_detected or rms >= voice_threshold:
+                    if self.current_phase in ("idle", "speech-detected"):
+                        self._transition_to_phase("speech-detected")
+                    self.speech_confirm_count += 1
 
                 if not self.speech_detected and self.speech_confirm_count >= SPEECH_CONFIRM_CHUNKS:
                     # Confirmed speech - multiple consecutive chunks above threshold
-                    log.info(f">>> VOICE CONFIRMED (RMS={rms:.6f} > threshold={threshold:.6f})")
+                    log.info(f">>> VOICE CONFIRMED (RMS={rms:.6f} > threshold={voice_threshold:.6f})")
                     self.speech_detected = True
 
     def _reset_utterance(self, now: float) -> None:

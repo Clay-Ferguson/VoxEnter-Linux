@@ -62,7 +62,7 @@ XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
 - **uint32 D-Bus arguments must be `QDBusArgument(v, QMetaType.Type.UInt)`.** A plain Python int marshals as int32 and the portal rejects the message. The rejection is only logged, so getting this wrong shows up as nothing being typed.
 - **`a{sv}` options are plain Python dicts.** Wrapping the values in `QDBusVariant` crashes xdg-desktop-portal outright.
 - **The RMS silence-detection state machine in `audio.py` is tuned**, not arbitrary. Changing the constants or the branch structure causes missed or spurious utterances.
-- **The voice threshold applies only until speech is confirmed.** It multiplies the silence threshold (`VOICE_THRESHOLDS` in `config.py`) for deciding that a phrase has *started*; after that, `_audio_callback` goes back to the plain silence threshold. Applied to the whole phrase, it would take the quiet parts of a sentence for silence and cut it in two. The names describe the mic's sensitivity, so "low" has the largest multiplier, and "high" (1.0, the default) adds no margin.
+- **The voice threshold decides whether a phrase counts, never what is silence.** It multiplies the silence threshold (`VOICE_THRESHOLDS` in `config.py`), and a phrase needs a few blocks that loud to be confirmed as speech. Sound between the two thresholds doesn't confirm anything or turn the window green, but `_audio_callback` still keeps it and still restarts the silence timer. Treating it as silence empties the buffer every second while someone starts a sentence quietly, which used to drop the first words. The names describe the mic's sensitivity, so "low" has the largest multiplier, and "high" (1.0, the default) adds no margin.
 - **The main window must never resize itself.** That is why Settings lives in `settings_dialog.py` rather than an expanding panel. On Wayland, mutter replays a stale size in the configure that comes with focus changes, and a window that had resized itself got that stale size applied, which used to make the widgets overlap. Only the user changes the window's size, by dragging the frame.
 - **The window's minimum width is the controls', not the title's.** The frame's title bar elides the title once the window is too narrow for it. That is accepted: the default width of 400 shows the whole title, and a user who drags it narrower can see what they are doing.
 - **The main window's title bar has minimize and close, but no maximize.** Its height is pinned to the title bar plus one row of controls, so maximizing could only stretch that row across the screen. `apply_frame(self, maximize=False)` in `window.py`; without the button, double-clicking the title bar does nothing either. The Settings dialog and message boxes get a close button only, the frame's default for a `QDialog`.
@@ -86,7 +86,7 @@ XDG Remote Desktop Portal over QtDBus → keystrokes into the focused app
 # DEFAULT_SILENCE_THRESHOLD and VOICE_THRESHOLDS live in config.py, the rest in
 # audio.py. Both are also user-editable at runtime in the Settings dialog.
 DEFAULT_SILENCE_THRESHOLD = 0.005  # RMS threshold
-VOICE_THRESHOLDS = {"low": 10.0, "medium": 5.0, "high": 1.0}  # × the threshold, to start a phrase
+VOICE_THRESHOLDS = {"low": 10.0, "medium": 5.0, "high": 1.0}  # × the threshold, to count as speech
 SILENCE_DURATION_S = 1.0           # Seconds of silence → transcribe
 MIN_AUDIO_DURATION_S = 0.5         # Skip very short clips
 MAX_PHRASE_DURATION_S = 120        # Unbroken sound → mic off, with a message

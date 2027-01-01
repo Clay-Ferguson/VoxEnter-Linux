@@ -1,8 +1,9 @@
 """Continuous recording with silence detection.
 
 The RMS state machine in `_audio_callback` is tuned against real microphones
-and is carried over unchanged from Lingo, the app VoxEnter was derived from;
-drift here shows up as missed utterances or spurious ones, so resist
+and is carried over from Lingo, the app VoxEnter was derived from, with one
+addition: the voice margin, which makes speech harder to start but not to
+continue. Drift here shows up as missed utterances or spurious ones, so resist
 "tidying" it.
 
 Results reach the UI through Qt signals: with an auto connection to a
@@ -101,7 +102,8 @@ class AudioRecorder(QObject):
     engine_failed = pyqtSignal(str)  # a message to show the user
 
     def __init__(self, audio_device: str | None = None,
-                 silence_threshold: float = DEFAULT_SILENCE_THRESHOLD) -> None:
+                 silence_threshold: float = DEFAULT_SILENCE_THRESHOLD,
+                 voice_margin: float = 1.0) -> None:
         super().__init__()
         self.audio_device = audio_device  # Device name or None for default
         self.is_running = False
@@ -118,6 +120,9 @@ class AudioRecorder(QObject):
         self.lock = threading.RLock()
         self.current_phase = "idle"
         self.silence_threshold = float(silence_threshold)
+        # Multiplies the threshold until speech is confirmed (see
+        # VOICE_THRESHOLDS in config.py).
+        self.voice_margin = float(voice_margin)
 
     # -- lifecycle ---------------------------------------------------------
 
@@ -198,6 +203,11 @@ class AudioRecorder(QObject):
             self.silence_threshold = float(value)
         log.info(f"Silence threshold updated to {self.silence_threshold:.6f}")
 
+    def set_voice_margin(self, value: float) -> None:
+        with self.lock:
+            self.voice_margin = float(value)
+        log.info(f"Voice margin updated to {self.voice_margin:g}x the silence threshold")
+
     # -- progress, for the window's auto-off -------------------------------
 
     def is_busy(self) -> bool:
@@ -235,6 +245,11 @@ class AudioRecorder(QObject):
 
             now = time.time()
             threshold = self.silence_threshold
+            # The margin applies only until speech is confirmed. Kept on after
+            # that, the quiet parts of a sentence would count as silence and
+            # cut it in two.
+            if not self.speech_detected:
+                threshold *= self.voice_margin
 
             if rms < threshold:
                 if self.current_phase == "speech-detected" and not self.speech_detected:
@@ -283,7 +298,7 @@ class AudioRecorder(QObject):
 
                 if not self.speech_detected and self.speech_confirm_count >= SPEECH_CONFIRM_CHUNKS:
                     # Confirmed speech - multiple consecutive chunks above threshold
-                    log.info(f">>> VOICE CONFIRMED (RMS={rms:.6f} > threshold={threshold})")
+                    log.info(f">>> VOICE CONFIRMED (RMS={rms:.6f} > threshold={threshold:.6f})")
                     self.speech_detected = True
 
     def _reset_utterance(self, now: float) -> None:

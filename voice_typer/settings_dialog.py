@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
 from windowchrome import (apply_buttons, apply_checkboxes, apply_frame,
                           apply_text_fields)
 
+from .config import VOICE_THRESHOLDS
 from .engine import MODELS
 from .help import show_user_guide
 
@@ -64,6 +65,12 @@ AUTO_ADJUST_HELP = (
     "time VoxEnter starts. If the noise changes, such as a fan turning on or "
     "off, click the recalibrate button beside the gear in the main window. "
     "Uncheck this to set the threshold yourself."
+)
+
+VOICE_THRESHOLD_HELP = (
+    "How easily a sound above the background noise turns the mic green. High "
+    "reacts to the slightest sound. Medium ignores faint ones, such as a tap "
+    "on the desk. Low needs a normal speaking voice."
 )
 
 CALIBRATE_LABEL = "Auto-Calibrate Silence Threshold"
@@ -114,6 +121,7 @@ class SettingsDialog(QDialog):
     model_changed = pyqtSignal(str)
     silence_threshold_changed = pyqtSignal(float)
     auto_adjust_changed = pyqtSignal(bool)
+    voice_threshold_changed = pyqtSignal(str)  # a name from VOICE_THRESHOLDS
     auto_off_timeout_changed = pyqtSignal(int)
     # The dialog cannot measure anything itself: the window owns the mic, and
     # answers with set_calibrating() and show_threshold().
@@ -127,6 +135,7 @@ class SettingsDialog(QDialog):
         current_model: str,
         silence_threshold: float,
         auto_adjust: bool,
+        voice_threshold: str,
         auto_off_timeout: int,
     ) -> None:
         super().__init__(parent)
@@ -221,6 +230,25 @@ class SettingsDialog(QDialog):
         threshold_stack.setContentsMargins(0, 0, 0, 0)
         self.threshold_controls.setLayout(threshold_stack)
         self._show_threshold_controls(not auto_adjust)
+
+        # Voice threshold. Shown with auto-adjust on or off: it is a margin on
+        # top of the silence threshold, however that was set.
+        self.voice_threshold_dropdown = QComboBox()
+        for name in VOICE_THRESHOLDS:
+            self.voice_threshold_dropdown.addItem(name.capitalize(), name)
+        self.voice_threshold_dropdown.setCurrentIndex(
+            self.voice_threshold_dropdown.findData(voice_threshold)
+        )
+        self.voice_threshold_dropdown.currentIndexChanged.connect(
+            self._on_voice_threshold_index_changed
+        )
+        layout.addLayout(
+            self._setting_stack(
+                "Voice Threshold",
+                self._left_row(self.voice_threshold_dropdown),
+                VOICE_THRESHOLD_HELP,
+            )
+        )
 
         # Auto-off timeout
         self.auto_off_entry = QLineEdit()
@@ -379,6 +407,9 @@ class SettingsDialog(QDialog):
 
     def _on_model_index_changed(self, index: int) -> None:
         self.model_changed.emit(self.model_dropdown.itemData(index))
+
+    def _on_voice_threshold_index_changed(self, index: int) -> None:
+        self.voice_threshold_changed.emit(self.voice_threshold_dropdown.itemData(index))
 
     def _format_threshold(self, value: float) -> str:
         formatted = f"{float(value):.4f}".rstrip("0").rstrip(".")

@@ -15,6 +15,7 @@ VoxEnter types what you say. While its microphone is on, your words appear in wh
   - [Speech model](#speech-model)
   - [Auto-Adjust Mic Sensitivity](#auto-adjust-mic-sensitivity)
   - [Silence threshold](#silence-threshold)
+  - [Voice Threshold](#voice-threshold)
   - [Auto-off timeout](#auto-off-timeout)
 - [Getting Good Results](#getting-good-results)
 - [If Something Goes Wrong](#if-something-goes-wrong)
@@ -131,6 +132,16 @@ Shown only when Auto-Adjust is off. This is how loud a sound has to be before Vo
 
 **Auto-Calibrate Silence Threshold** measures the room and picks a value for you. Stay quiet while it listens.
 
+### Voice Threshold
+
+How easily a sound above the background noise turns the window green:
+
+- **High** reacts to the slightest sound. This is the default.
+- **Medium** ignores faint sounds, such as a gentle tap on the desk.
+- **Low** needs a normal speaking voice.
+
+This only affects the start of a phrase. Once VoxEnter hears you speaking, it picks up your quieter words too.
+
 ### Auto-off timeout
 
 How many seconds the microphone stays on without any dictation. Enter 0 to keep it on until you turn it off yourself.
@@ -151,7 +162,8 @@ VoxEnter waits for you to finish a phrase before turning the microphone off. The
 | Nothing happens when I speak | Check that **Enable Mic** is still checked, since it turns itself off after a while. Then check that the right microphone is selected in Settings. |
 | The window stays green | The room is louder than when VoxEnter measured it. Click the microphone button beside the gear and stay quiet for three seconds. |
 | A message says the microphone was turned off | VoxEnter heard 2 minutes of sound without a pause. If you were talking, pause for a second between phrases. If not, it is picking up a steady noise, such as a fan: stop the noise. Close the message, check **Enable Mic**, then click the microphone button beside the gear and stay quiet for three seconds. |
-| Some of my words are missing | Click the microphone button beside the gear while the room is quiet. If that doesn't help, turn off Auto-Adjust and lower the silence threshold. |
+| The window turns green at every small noise | Set [Voice Threshold](#voice-threshold) to Medium or Low. |
+| Some of my words are missing | If [Voice Threshold](#voice-threshold) is on Low or Medium, try a higher setting. Otherwise, click the microphone button beside the gear while the room is quiet. If that doesn't help, turn off Auto-Adjust and lower the silence threshold. |
 | The window turns white, but no text appears | Click in the place where you want the text, and try again. If it still doesn't work, turn **Enable Mic** off and on, and allow the permission if Ubuntu asks. |
 | It says the microphone can't be found or opened | Another application may be using it. Close browser tabs and video calls that use the microphone, then restart VoxEnter. |
 | The title says *slow: no GPU* | VoxEnter can't use your graphics processor, so each phrase can take many seconds. The message shown at startup gives the likely fix. |

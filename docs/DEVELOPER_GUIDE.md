@@ -223,6 +223,7 @@ The mic stays off until the engine is ready, first-run download included. Speech
 | Constant | Value | Meaning |
 |----------|-------|---------|
 | `DEFAULT_SILENCE_THRESHOLD` (`config.py`) | 0.005 | below this, a block is silence |
+| `VOICE_THRESHOLDS` (`config.py`) | low 10, medium 5, high 1 | times the silence threshold, how loud a block must be to start a phrase |
 | `SILENCE_DURATION_S` | 1.0 | unbroken silence that ends a phrase |
 | `MIN_AUDIO_DURATION_S` | 0.5 | shorter recordings are dropped |
 | `MIN_VOICED_DURATION_S` | 0.2 | recordings with less sound than this are dropped |
@@ -230,6 +231,12 @@ The mic stays off until the engine is ready, first-run download included. Speech
 | `MAX_PHRASE_DURATION_S` | 120 | a phrase this long turns the mic off, with a message |
 
 **This state machine is tuned against real microphones.** Changing the constants or the branch structure causes missed or spurious phrases. For the same reason there is no option for whisper's own voice activity detection: a second pass would second-guess this one.
+
+### Voice threshold
+
+The Voice Threshold setting keeps small noises, such as a tap on the desk, from starting a phrase. Until speech is confirmed, a block has to reach the silence threshold times the setting's multiplier to count as sound. 5 is 14dB and 10 is 20dB. Once speech is confirmed, the plain silence threshold applies again until the phrase ends. Otherwise the quiet parts of a sentence would count as silence and cut it in two.
+
+The names describe how sensitive the mic is, so Low has the largest multiplier. High is 1: no margin at all.
 
 ### Turning the mic off
 
@@ -396,6 +403,7 @@ Settings are in `~/.config/voxenter.yaml`:
 | `speech_model` | `small.en` | a name from the `MODELS` table |
 | `silence_threshold` | `0.005` | overwritten by each calibration |
 | `auto_adjust_sensitivity` | `true` | calibrate at every launch |
+| `voice_threshold` | `high` | `low`, `medium` or `high` |
 | `mic_auto_off_timeout` | `30` | seconds; `0` turns auto-off off |
 | `window_width` | `400` | main window width in pixels |
 | `portal_restore_token` | `null` | skips the portal's permission dialog |
@@ -417,7 +425,7 @@ Useful lines when a phrase goes missing or is slow:
 
 | Line | Tells you |
 |------|-----------|
-| `VOICE CONFIRMED` | the loudness that counted as speech, and the threshold |
+| `VOICE CONFIRMED` | the loudness that counted as speech, and the threshold, voice threshold included |
 | `TRIGGERING WHISPER` | the phrase's length, voiced time and peak loudness |
 | `SUBMITTING TO WHISPER` … `WHISPER RETURNED` | how long transcription took |
 | `Calibration:` | the measured noise and the threshold chosen |

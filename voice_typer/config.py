@@ -32,7 +32,7 @@ DEFAULT_SILENCE_THRESHOLD = 0.005  # RMS below this is silence (raised to filter
 DEFAULT_AUTO_ADJUST_SENSITIVITY = True
 
 # The Voice Threshold setting: how many times the silence threshold a sound
-# has to reach before it counts as the start of speech. The names say how
+# has to reach before the phrase it is in counts as speech. The names say how
 # sensitive the mic is, so "low" needs the loudest voice. Doubling is +6dB.
 VOICE_THRESHOLDS = {
     "low": 10.0,
